@@ -1,0 +1,38 @@
+# The Xcode project of the Apple Watch app: `xcodegen generate` writes DialogWatch.xcodeproj
+# from this file (the project itself is not kept in git). The core's libraries in lib/ come
+# from ./build-core.sh, which must run first.
+name: DialogWatch
+options:
+  bundleIdPrefix: pm.dialog.chat
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 3A45UY6T3R
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  DialogWatch:
+    type: application
+    platform: watchOS
+    sources: [DialogWatch]
+    info:
+      path: DialogWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Dialog
+        # A watch app of its own for now, with no iPhone app around it (see README.md).
+        WKApplication: true
+        WKWatchOnly: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pm.dialog.chat.watchkitapp
+        SWIFT_OBJC_BRIDGING_HEADER: DialogWatch/DialogWatch-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/core/include
+        "LIBRARY_SEARCH_PATHS[sdk=watchsimulator*]": $(SRCROOT)/lib/watchsimulator
+        "LIBRARY_SEARCH_PATHS[sdk=watchos*]": $(SRCROOT)/lib/watchos
+        OTHER_LDFLAGS: -ldialog_watch_core -framework Security
+        # Only the 64-bit chips: the core does not build for the older arm64_32.
+        ARCHS: arm64
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: false

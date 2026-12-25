@@ -1,0 +1,12 @@
+# The Dialog client core (crates/chat-core), as the Apple Watch app builds it. The app's own
+# crate (core/) is a workspace of its own: it is built with nightly Rust for the watch.
+[workspace]
+resolver = "2"
+members = ["crates/chat-core"]
+exclude = ["core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+authors = ["Dialog contributors"]

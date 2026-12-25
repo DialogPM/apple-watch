@@ -1,0 +1,6 @@
+target/
+/lib
+/build
+/DialogWatch.xcodeproj
+/DialogWatch/Info.plist
+.DS_Store

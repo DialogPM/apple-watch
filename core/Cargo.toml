@@ -1,0 +1,38 @@
+# The Dialog client core for the Apple Watch app: chat-core behind a small C interface that
+# the Swift app calls (include/dialog_core.h). Built as a static library by ../build-core.sh.
+#
+# A workspace of its own, so that building for the watch (nightly Rust, -Zbuild-std) touches
+# nothing else. Cargo.lock starts as a copy of the one the other Dialog apps use, so the same
+# versions of every dependency are built.
+[workspace]
+
+[package]
+name = "dialog-watch-core"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+name = "dialog_watch_core"
+crate-type = ["staticlib", "lib"]
+
+[dependencies]
+chat-core = { path = "../crates/chat-core" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+serde_json = "1"
+# The linking code as a picture: watchOS has no QR generator of its own.
+qrcode = { version = "0.14", default-features = false }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = "s"
