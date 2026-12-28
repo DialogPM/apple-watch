@@ -483,6 +483,10 @@ pub struct AttachmentPointer {
     /// Tiny preview as a data: URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+    /// A video message: a short clip recorded in the chat, shown round. Only on kind "video"
+    /// and never on view-once media; apps from before it show an ordinary video.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub note: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -586,6 +590,13 @@ pub struct GroupControl {
     /// never sees), so the server cannot add members by pretending they used the link.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_proof: Option<String>,
+    /// With `members`: the accounts admins removed, which the invite link does not let back in
+    /// (see engine/attest.rs). Absent from clients that do not keep them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removed: Option<Vec<String>>,
+    /// Accounts whose ban the sending admin just lifted: the link lets them in again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readmitted: Vec<String>,
 }
 
 /// One member in a membership snapshot.

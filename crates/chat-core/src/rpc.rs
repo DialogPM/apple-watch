@@ -14,6 +14,7 @@ use crate::engine::security::{LoginRequestInfo, NewDeviceAlert};
 use crate::engine::keytrans::{KtContactStatus, KtOverview};
 use crate::engine::aliases::AliasList;
 use crate::engine::assistant::{self as assistant, Assistant, AssistantConvState, AssistantSettings, AssistantSource, Connector, ProviderConnection};
+use crate::engine::nearby::{self as nearby, NearbySettings, NearbySettingsPatch};
 use crate::engine::username_link::UsernameLink;
 use crate::error::{CoreError, Result};
 use crate::model::*;
@@ -87,6 +88,13 @@ pub struct PasskeyRecoverReq {
     challenge: String,
     assertion: crate::engine::passkey::PasskeyAssertion,
     new_password: String,
+    device_name: String,
+}
+#[derive(Deserialize)]
+pub struct PasskeyAddDeviceReq {
+    server_url: String,
+    challenge: String,
+    assertion: crate::engine::passkey::PasskeyAssertion,
     device_name: String,
 }
 #[derive(Deserialize)]
@@ -483,6 +491,12 @@ pub struct AttachmentReq {
     attachment_id: String,
 }
 #[derive(Deserialize)]
+pub struct AttachmentThumbnailReq {
+    message_id: String,
+    attachment_id: String,
+    thumbnail: String,
+}
+#[derive(Deserialize)]
 pub struct SaveAttachmentReq {
     message_id: String,
     attachment_id: String,
@@ -653,6 +667,7 @@ rpc_table! {
     passkey_remove(req: PasskeyIdReq) -> () => |i| i.passkey_remove(&req.id).await;
     passkey_recover_begin(req: UrlReq) -> crate::engine::passkey::PasskeyChallenge => |i| i.passkey_recover_begin(&req.url).await;
     passkey_recover(req: PasskeyRecoverReq) -> AccountInfo => |i| i.passkey_recover(&req.server_url, &req.challenge, req.assertion, &req.new_password, &req.device_name).await;
+    passkey_add_device(req: PasskeyAddDeviceReq) -> AccountInfo => |i| i.passkey_add_device(&req.server_url, &req.challenge, req.assertion, &req.device_name).await;
     logout() -> () => |i| i.logout().await;
     get_connection_state() -> ConnState => |i| Ok(i.conn_state.get());
     confirm_mnemonic_saved() -> () => |i| i.confirm_mnemonic_saved();
@@ -703,6 +718,14 @@ rpc_table! {
     get_hidden_close() -> crate::engine::sensitive::HiddenClose => |i| Ok(i.get_hidden_close());
     set_hidden_close(req: PolicyReq) -> crate::engine::sensitive::HiddenClose => |i| i.set_hidden_close(&req.policy);
     set_default_disappearing(req: DefaultDisappearingReq) -> crate::engine::DefaultDisappearing => |i| i.set_default_disappearing(req.seconds).await;
+    // Nearby mode (engine/nearby.rs): messages straight between phones. The platform reports its
+    // links and does what the `nearby_link_send` and `nearby_link_close` events say.
+    get_nearby_settings() -> NearbySettings => |i| Ok(i.get_nearby_settings());
+    set_nearby_settings(req: NearbySettingsPatch) -> NearbySettings => |i| i.set_nearby_settings(req);
+    nearby_link_opened(req: nearby::LinkOpenedReq) -> nearby::LinkAccepted => |i| i.nearby_link_opened(req);
+    nearby_link_data(req: nearby::LinkDataReq) -> () => |i| i.nearby_link_data(req);
+    nearby_link_closed(req: nearby::LinkIdReq) -> () => |i| i.nearby_link_closed(req);
+    get_nearby_peers() -> Vec<nearby::NearbyPeer> => |i| Ok(i.get_nearby_peers());
     // Chat folders (engine/chat_folders.rs).
     get_chat_folders() -> crate::engine::chat_folders::ChatFolders => |i| Ok(i.get_chat_folders());
     set_chat_folders(req: ChatFoldersReq) -> crate::engine::chat_folders::ChatFolders => |i| i.set_chat_folders(req.folders).await;
@@ -905,6 +928,7 @@ rpc_table! {
     // Screenshot notices (engine/screen_capture.rs).
     report_screen_capture(req: crate::engine::screen_capture::ScreenCaptureRequest) -> bool => |i| i.report_screen_capture(req);
     download_attachment(req: AttachmentReq) -> () => |i| i.download_attachment(&req.message_id, &req.attachment_id).await;
+    set_attachment_thumbnail(req: AttachmentThumbnailReq) -> () => |i| i.set_attachment_thumbnail(&req.message_id, &req.attachment_id, req.thumbnail).await;
     save_attachment(req: SaveAttachmentReq) -> () => |i| i.save_attachment(&req.message_id, &req.attachment_id, &req.dest_path).await;
     // Asking our other devices for an attachment this device cannot download (engine/attachment_backfill.rs).
     request_attachment_from_devices(req: crate::engine::attachment_backfill::AttachmentRequestReq) -> () => |i| i.request_attachment_from_devices(req);

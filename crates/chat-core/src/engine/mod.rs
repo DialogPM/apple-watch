@@ -8,6 +8,7 @@
 mod account;
 pub mod assistant;
 mod attachments;
+mod attachment_transfer;
 pub mod attachment_backfill;
 pub mod backup;
 mod attest;
@@ -52,6 +53,7 @@ mod local_ui;
 mod mark_unread;
 mod marks;
 mod messages;
+pub mod nearby;
 mod net;
 pub mod operator;
 pub mod passkey;
@@ -99,7 +101,7 @@ use crate::model::AccountInfo;
 use crate::store::SignalStore;
 
 pub use auto_answer::{AutoAnswer, AutoAnswerAccount, AutoAnswerPatch, AutoAnswerWho};
-pub use call_settings::{CallSettings, CallSettingsPatch, LowData};
+pub use call_settings::{CallSettings, CallSettingsPatch, LowData, RelayPolicy};
 pub use open_line::{OpenLine, OpenLinePatch};
 pub use call_log::{CallLogDeleteRequest, CallLogEntry, CallLogRequest, CallLogState};
 pub use calls::{CallFeedbackRequest, CallSignalRequest, RecordCallRequest};
@@ -445,6 +447,10 @@ pub struct Inner {
     /// Attachments asked of our other devices, and the uploads done for them
     /// (engine/attachment_backfill.rs).
     pub(crate) backfill: attachment_backfill::Runtime,
+    /// Uploads and downloads that go on after a break (engine/attachment_transfer.rs).
+    pub(crate) transfers: attachment_transfer::Runtime,
+    /// Links to phones nearby (engine/nearby.rs).
+    pub(crate) nearby: nearby::Runtime,
     /// Ends the engine loop ([`Core::shutdown`]).
     shutdown: Notify,
 }
@@ -518,6 +524,8 @@ impl Inner {
             assistant: assistant::Runtime::default(),
             backup_rt: backup::Runtime::default(),
             backfill: attachment_backfill::Runtime::default(),
+            transfers: attachment_transfer::Runtime::default(),
+            nearby: nearby::Runtime::default(),
             shutdown: Notify::new(),
         };
         if !locked {
@@ -610,6 +618,9 @@ impl Inner {
     /// Starts the WebSocket loop, the outbox worker and periodic maintenance.
     pub fn start_background(self: Rc<Self>) {
         self.stop_background();
+        if let Err(e) = self.reset_stuck_downloads() {
+            log::warn!("interrupted downloads: {e}");
+        }
         let mut tasks = Vec::new();
         tasks.push(crate::platform::rt::spawn_local(self.clone().connection_loop()));
         tasks.push(crate::platform::rt::spawn_local(self.clone().outbox_loop()));
@@ -665,6 +676,7 @@ impl Inner {
             t.abort();
         }
         self.assistant_stop();
+        self.nearby_close_all("stopped");
         *self.ws_out.borrow_mut() = None;
     }
 
@@ -675,6 +687,7 @@ impl Inner {
         self.group_devices.borrow_mut().clear();
         self.presence_watch.borrow_mut().clear();
         self.group_calls.borrow_mut().clear();
+        self.transfers.clear();
         {
             // Swap in a throwaway DB so the file can be deleted.
             let mut db = self.db.borrow_mut();

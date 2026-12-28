@@ -145,6 +145,9 @@ pub struct MessagePreview {
     /// A poll (engine/polls.rs): `text` is then its question alone.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub poll: bool,
+    /// A video message (`Attachment::note` of its first attachment); `kind` is "video".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub note: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -370,6 +373,9 @@ pub struct StoredAttachment {
     pub digest: Option<String>,
     #[serde(default)]
     pub kind: String,
+    /// A video message (`AttachmentPointer::note`).
+    #[serde(default)]
+    pub note: bool,
     /// When the mandatory media retention (engine/retention.rs) erased this attachment: the
     /// file, key, server pointer and preview are gone, only the kind, type and size remain.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -390,6 +396,9 @@ pub struct Attachment {
     pub local_path: Option<String>,
     pub download_state: String,
     pub progress: Option<f32>,
+    /// A video message: recorded in the chat, shown round. A message is one when its first
+    /// attachment is.
+    pub note: bool,
     /// Set when the media was deleted by the 30-day retention (download_state "expired").
     pub expired_at: Option<i64>,
     /// Asked of our other devices (engine/attachment_backfill.rs): "requested" while waiting
@@ -413,6 +422,7 @@ impl From<&StoredAttachment> for Attachment {
             local_path: a.local_path.clone(),
             download_state: a.download_state.clone(),
             progress: None,
+            note: a.note,
             expired_at: a.expired_at,
             backfill: None,
         }
@@ -456,6 +466,9 @@ pub struct QuotedMessage {
     pub kind: String,
     pub text: Option<String>,
     pub thumbnail: Option<String>,
+    /// The quoted message is a video message (`Attachment::note` of its first attachment).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub note: bool,
     /// Reply privately (engine/private_replies.rs): the quoted message was written in this
     /// group; null for ordinary quotes.
     pub group_id: Option<String>,
@@ -529,6 +542,8 @@ pub struct Message {
     pub visible_for: Option<i64>,
     /// Sent without sound: an incoming one is announced without sound or vibration.
     pub silent: bool,
+    /// It came or went straight between the two phones (engine/nearby.rs).
+    pub nearby: bool,
     /// A bot's message: the rows of buttons under it (engine/bots.rs).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub buttons: Vec<Vec<BotButton>>,
@@ -971,6 +986,15 @@ pub struct OutgoingAttachment {
     /// (engine/media_settings.rs); the HD button of the send screen.
     #[serde(default)]
     pub hd: Option<bool>,
+    /// Videos: a frame of the clip the UI extracted, as a data: URL. Never stored or sent as it
+    /// is: the core decodes it and makes its own small JPEG (`sanitize::video_thumbnail`).
+    /// Ignored for the other kinds.
+    #[serde(default)]
+    pub thumbnail: Option<String>,
+    /// Videos: a video message, recorded in the chat and shown round. Ignored for the other
+    /// kinds and on view-once media.
+    #[serde(default)]
+    pub note: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

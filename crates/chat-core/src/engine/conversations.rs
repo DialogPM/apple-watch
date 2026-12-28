@@ -185,6 +185,7 @@ impl Inner {
                 assistant: m.assistant.clone(),
                 prompt: prompt.map(|p| p.state),
                 poll: poll.is_some(),
+                note: !m.deleted && m.attachments.first().is_some_and(|a| a.note),
             }
         });
         let mut conv = Conversation {

@@ -84,7 +84,7 @@ async fn unlink_self(api: &ApiClient, device_id: u32, timeout: Duration) -> Resu
         }
     };
     match attempt(api.clone()).await {
-        Err(e) if e.code == ErrorCode::Network => {
+        Err(e) if e.is_network() => {
             crate::platform::rt::sleep(Duration::from_secs(1)).await;
             attempt(ApiClient::new(&api.base, api.token().map(str::to_string))).await
         }
@@ -552,7 +552,7 @@ impl Inner {
         self.db.borrow().kv_set_json("kdf", &kdf)?;
         self.db.borrow().kv_set("wrapped_account_key", &new_wrapped)?;
         self.note_password_strength(new);
-        self.rewrap_local_key(new).await
+        self.relock_local_data(new).await
     }
 
     /// The password was changed on another device, so the local lock still uses the old one.
@@ -665,7 +665,7 @@ impl Inner {
         Ok(())
     }
 
-    fn new_signed_prekey(&self) -> Result<SignedKeyDto> {
+    pub(super) fn new_signed_prekey(&self) -> Result<SignedKeyDto> {
         let s = self.session()?;
         let id = self.db.borrow().next_counter("next_signed_prekey_id", rand::rng().random_range(1..1_000_000))? as u32;
         let mut rng = rand::rng();
@@ -685,7 +685,7 @@ impl Inner {
         Ok(SignedKeyDto { id, public_key: b64(kp.public_key.serialize()), signature: b64(&signature) })
     }
 
-    fn new_kyber_prekey(&self, last_resort: bool) -> Result<SignedKeyDto> {
+    pub(super) fn new_kyber_prekey(&self, last_resort: bool) -> Result<SignedKeyDto> {
         let s = self.session()?;
         let id = self.db.borrow().next_counter("next_kyber_prekey_id", rand::rng().random_range(1..1_000_000))? as u32;
         #[cfg(not(target_arch = "wasm32"))]

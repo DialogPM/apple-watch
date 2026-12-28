@@ -292,6 +292,9 @@ impl Inner {
             }
             i += 1;
         }
+        for a in due.iter().flat_map(|d| &d.atts) {
+            self.drop_transfers(&a.id);
+        }
         for d in &due {
             let expired: Vec<StoredAttachment> = d.atts.iter().map(|a| expired_attachment(a, now)).collect();
             self.db.borrow().conn.execute(
@@ -346,6 +349,8 @@ impl Inner {
         let mut avatars = self.referenced_avatars()?;
         avatars.extend(self.referenced_scheduled_media()?);
         avatars.extend(self.referenced_notice_media()?);
+        // Downloads to be continued: they have their own, shorter, limit.
+        avatars.extend(self.referenced_partials()?);
         let now = crate::platform::time::now();
         let mut stray = Vec::new();
         let mut too_old = Vec::new();
@@ -448,6 +453,7 @@ mod tests {
             key: Some("a2V5".into()),
             digest: Some("ZGlnZXN0".into()),
             kind: "image".into(),
+            note: false,
             expired_at: None,
         }
     }
@@ -477,6 +483,9 @@ mod tests {
     fn document_names_are_kept() {
         let doc = StoredAttachment { kind: "file".into(), file_name: "contract.pdf".into(), ..full() };
         assert_eq!(expired_attachment(&doc, 1).file_name, "contract.pdf");
+        // Erased, a video message is the placeholder any other media leaves, not a round clip.
+        let clip = StoredAttachment { kind: "video".into(), note: true, ..full() };
+        assert!(!expired_attachment(&clip, 1).note);
         let voice = StoredAttachment { kind: "voice".into(), file_name: "voice-1.webm".into(), ..full() };
         assert!(expired_attachment(&voice, 1).file_name.is_empty());
     }

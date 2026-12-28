@@ -156,6 +156,7 @@ impl Inner {
                 }
             }
         }
+        super::attachments::limit_thumbnails(&mut attachments, req.view_once);
         let payload = Payload {
             text,
             mentions,
