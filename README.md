@@ -37,6 +37,10 @@ Xcode needs the watchOS platform (Settings > Components).
 - The app is a watch app of its own (`WKWatchOnly`); to ship with the iPhone app it becomes a
   target of the iPhone app's project.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); a first pull request asks you to sign the [CLA](CLA.md).
+
 ## License
 
 AGPL-3.0-only, see `LICENSE`.
